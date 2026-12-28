@@ -3,8 +3,8 @@ $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '../..') -ErrorAction Stop
 $revision = (Get-Content -LiteralPath 'REVISION' -Raw -ErrorAction Stop).Trim()
-if ($revision -ne 'CM-R3') { throw 'Expected CM-R3. Check the scripts and revision manifest.' }
-$commitMessage = 'CM-R3: Declare serde_json for NURBS binding and synchronize Cargo.lock'
+if ($revision -ne 'CM-R4') { throw 'Expected CM-R4. Check the scripts and revision manifest.' }
+$commitMessage = 'CM-R4: Track craft-nurbs from GitHub and refresh before checks and builds'
 $revisionFiles = @(
     'Cargo.toml'
     'INTEGRATION.md'
@@ -123,12 +123,23 @@ function Publish-Revision {
 try {
     $cargo = Get-Command cargo -CommandType Application -ErrorAction Stop
     if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '4' }
+    $env:CARGO_NET_OFFLINE = 'false'
     if (-not (Test-Path -LiteralPath 'Cargo.lock' -PathType Leaf)) {
         Invoke-CargoStep 'LOCK: first build' @('generate-lockfile')
     } else {
         # Resolve changed manifest entries while retaining compatible locked versions.
         Invoke-CargoStep 'LOCK: sync manifest' @('tree','--depth','0','-p','craft-motion')
     }
+    Invoke-CargoStep 'UPDATE: craft-nurbs from GitHub' @('update','-p','craft-nurbs')
+    $metadata = & $cargo.Source metadata --locked --format-version 1
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect resolved dependencies.' }
+    $graph = ($metadata -join [Environment]::NewLine) | ConvertFrom-Json -ErrorAction Stop
+    $parent = $graph.resolve.nodes | Where-Object { $_.id -eq $graph.resolve.root }
+    $cn = @($graph.packages | Where-Object { $_.name -eq 'craft-nurbs' -and $parent.dependencies -contains $_.id })
+    if ($cn.Count -ne 1 -or $cn[0].source -notmatch '^git\+https://github\.com/iqch/craft-nurbs(?:\.git)?#[0-9a-f]{40}$') {
+        throw 'Expected craft-nurbs from GitHub. Check Cargo path and patch overrides.'
+    }
+    [Console]::WriteLine('Resolved craft-nurbs: ' + $cn[0].source)
     if ($Mode -eq 'publish') {
         $git = Get-Command git -CommandType Application -ErrorAction Stop
         & $git.Source ls-files --error-unmatch -- Cargo.lock *> $null
