@@ -144,7 +144,7 @@ impl Capture {
 /// between the two radii; normalized weights remain relative to other bones.
 /// A lone bone therefore keeps weight 1 until the outer boundary, then becomes
 /// unbound. No implicit rest-pose influence is added.
-pub(crate) fn attraction_score_soft(point: Vec2, distance: f32, head: Vec2, tail: Vec2, area: Capture) -> f32 {
+pub fn attraction_score_soft(point: Vec2, distance: f32, head: Vec2, tail: Vec2, area: Capture) -> f32 {
     if !distance.is_finite() || !area.is_valid() { return 0.0; }
     // A geodesic cannot be shorter than a direct segment distance. This
     // necessary-condition gate eliminates every definitely unaffected CV.

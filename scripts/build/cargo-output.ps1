@@ -3,8 +3,8 @@ $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '../..') -ErrorAction Stop
 $revision = (Get-Content -LiteralPath 'REVISION' -Raw -ErrorAction Stop).Trim()
-if ($revision -ne 'CM-R4') { throw 'Expected CM-R4. Check the scripts and revision manifest.' }
-$commitMessage = 'CM-R4: Track craft-nurbs from GitHub and refresh before checks and builds'
+if ($revision -ne 'CM-R5') { throw 'Expected CM-R5. Check the scripts and revision manifest.' }
+$commitMessage = 'CM-R5: Share Classic IK and scene rig kernels with AniCraft'
 $revisionFiles = @(
     'Cargo.toml'
     'INTEGRATION.md'
@@ -13,6 +13,9 @@ $revisionFiles = @(
     'scripts/build/check.cmd'
     'scripts/build/cargo-output.ps1'
     'src/armature.rs'
+    'src/classic_ik.rs'
+    'src/constraints.rs'
+    'src/scene_skin.rs'
     'src/curves.rs'
     'src/geom.rs'
     'src/lib.rs'

@@ -797,11 +797,11 @@ pub fn solve_sample(arm:&Armature,base:&Pose,previous:Option<&Pose>,old_targets:
     if let Some(state)=dynamics {*state=Dynamics::default();}
     let model=Model::new(arm,gate);
     let mut pose=previous.filter(|p|p.0.len()==arm.bones.len() && p.0.iter().zip(&arm.bones).all(|(j,b)|j.bone==b.id))
-        .map_or_else(||arm.constrained_pose(base).allowed(arm),|p|p.allowed(arm));
+        .map_or_else(||arm.stable_pose(base).allowed(arm),|p|p.allowed(arm));
     // Continuation preserves previous IK angles, but cannot own unrelated FK branches.
     if previous.is_some() {
         let driven=arm.driven_bones(targets.iter().map(|t|t.0));
-        let authored=arm.constrained_pose(base).allowed(arm);
+        let authored=arm.stable_pose(base).allowed(arm);
         for (j,a) in pose.0.iter_mut().zip(authored.0) {
             if !driven.contains(&j.bone){j.angle=a.angle;}
         }
@@ -853,7 +853,7 @@ pub fn restore_carriers(arm:&Armature,authored:&mut Pose,targets:&[Target]) {
 
 fn solve_step(arm:&Armature,base:&Pose,previous:Option<&Pose>,old_targets:Option<&[Target]>,
               targets:&[Target],gate:f32,offset:Vec2,interactive:bool,dynamics:Option<&mut Dynamics>,continuation:bool,branch:&[f32])->Pose {
-    let mut authored=arm.constrained_pose(base).allowed(arm);
+    let mut authored=arm.stable_pose(base).allowed(arm);
     if targets.is_empty() {
         for j in &mut authored.0 {j.stable_resolved=true;}
         return authored;
@@ -1047,7 +1047,7 @@ pub fn solve_drag(arm:&Armature,base:&Pose,id:BoneId,local:Vec2,target:Vec2,delt
     let end=rig.bones.iter().position(|b|b.id==id)?;
     let b=&rig.bones[end];
     let offset=local-b.tail;
-    let initial=rig.constrained_pose(base).allowed(rig);
+    let initial=rig.stable_pose(base).allowed(rig);
     let model=Model::new(rig,gate);
     let mut rays=vec![Ray::default();rig.bones.len()];
     model.fk(&initial,&mut rays);

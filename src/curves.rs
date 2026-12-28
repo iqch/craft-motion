@@ -3,11 +3,10 @@ use crate::{Vec2,skin::*,Armature};
 use std::sync::Arc;
 use serde::{Serialize,Deserialize};
 pub use craft_nurbs::{NurbsPath,ControlPoint,geom::Point};
-fn closest_point_on_owned_span(piece: &craft_nurbs::NurbsCurve, start: f64, end: f64, authored: Vec2) -> Result<(f32, Vec2), String> {
+fn closest_point_on_owned_span(piece: &craft_nurbs::NurbsCurve, start: f64, end: f64, authored: Vec2, transform: &impl Fn(Point)->Vec2) -> Result<(f32, Vec2), String> {
     let at = |u: f64| -> Result<Vec2, String> {
         let point = piece.evaluate(u).map_err(|error| format!("NURBS binding evaluation failed: {error}"))?;
-        let local = point;
-        let stage = Vec2::new(local.x as f32, local.y as f32);
+        let stage = transform(point);
         if !stage.is_finite() { return Err("non-finite NURBS binding site".into()); }
         Ok(stage)
     };
@@ -41,14 +40,18 @@ fn closest_point_on_owned_span(piece: &craft_nurbs::NurbsCurve, start: f64, end:
 }
 pub fn owned_spline_attachments(path:&NurbsPath) -> Result<Vec<Vec2>, String> {
 
+    owned_spline_attachments_in(path, |p|Vec2::new(p.x as f32,p.y as f32))
+}
+
+/// Evaluate distances in the host's metric, including shear and nonuniform scaling.
+pub fn owned_spline_attachments_in(path:&NurbsPath, transform:impl Fn(Point)->Vec2)->Result<Vec<Vec2>,String> {
     let count = path.controls().len();
     if count == 0 { return Ok(Vec::new()); }
     let metadata = serde_json::to_value(path).map_err(|error| format!("NURBS binding topology read failed: {error}"))?;
     let control_start = metadata.get("control_start").and_then(serde_json::Value::as_u64).unwrap_or(0) as usize;
     if control_start >= count { return Err("invalid NURBS control order for bone binding".into()); }
     let controls: Vec<Vec2> = path.controls().iter().map(|cp| {
-        let local = cp.position;
-        Vec2::new(local.x as f32, local.y as f32)
+        transform(cp.position)
     }).collect();
     if controls.iter().any(|p| !p.is_finite()) { return Err("non-finite authored NURBS controls".into()); }
     let mut best: Vec<Option<(f32, Vec2)>> = vec![None; count];
@@ -69,7 +72,7 @@ pub fn owned_spline_attachments(path:&NurbsPath) -> Result<Vec<Vec2>, String> {
                 let local_index = basis % n;
                 let raw_index = (offset + local_index) % count;
                 let control_index = (raw_index + control_start) % count;
-                let (distance, site) = closest_point_on_owned_span(piece, start, end, controls[control_index])?;
+                let (distance, site) = closest_point_on_owned_span(piece, start, end, controls[control_index], &transform)?;
                 if best[control_index].is_none_or(|(old, _)| distance < old) { best[control_index] = Some((distance, site)); }
             }
         }
@@ -79,7 +82,7 @@ pub fn owned_spline_attachments(path:&NurbsPath) -> Result<Vec<Vec2>, String> {
         match_.map(|(_, site)| site).ok_or_else(|| format!("NURBS control {index} has no owning spline span"))
     }).collect()
 }
-const MAX_RIG_SPAN_PX: f64 = 12.0;
+pub const MAX_RIG_SPAN_PX: f64 = 12.0;
 const MAX_RIG_EXTRA_CONTROLS: usize = 512;
 const MAX_RIG_CONTROLS: usize = 1_024;
 
@@ -92,7 +95,7 @@ const MAX_RIG_CONTROLS: usize = 1_024;
 /// The samples are monotonically ordered by parameter; length_px is measured
 /// in stage units. Interpolation only inverts the sampled arclength map to
 /// recover knot parameters. Knot insertion itself preserves the exact NURBS.
-fn uniform_rig_parameters(samples: &[craft_nurbs::CurveSample], budget: usize) -> Vec<f64> {
+pub fn uniform_rig_parameters(samples: &[craft_nurbs::CurveSample], budget: usize) -> Vec<f64> {
     let length = samples.last().map_or(0.0, |s| s.length_px);
     if samples.len() < 2 || !length.is_finite() || length <= MAX_RIG_SPAN_PX || budget == 0 { return Vec::new(); }
     // Keep the insert count bounded *before* processing the contour. Even when

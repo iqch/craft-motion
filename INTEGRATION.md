@@ -1,4 +1,24 @@
-# craft-motion · CM-R1
+# craft-motion CM-R5
+
+Use classic_ik::solve, solve_limited or solve_effector_target with an Armature,
+Pose, bone ID, rest-space grab point and target. The bounded calls take a sweep
+budget; the effector call also takes a root slide switch. Use constrained_pose
+for display, keeping the authored pose separate. Stable IK ignores pins.
+
+Armature stores pinned_joints and sticky_joints. Empty lists are omitted and
+default to empty for old files. Use set_joint_pin / joint_pinned and
+set_joint_sticky / joint_stickiness. A positive finite Sticky strength clears
+Pin and is clamped to 0.01..0.99. None clears Sticky. A pin locks its ancestor
+chain and root translation, including when an adjacent branch is dragged.
+Driven channels are transient and exempt from secondary soft corrections.
+
+The exported scene macros specialize FK, Classic CCD, constraints and skinning
+on the host's element, affine and document types. AC expands these in armature,
+skin and native_motion; CM instantiates the same CCD and constraint kernels for
+its native types. No dependency on the AniCraft application is needed.
+Use curves::owned_spline_attachments_in for nonidentity host metrics.
+
+## Initial integration
 
 Rust 2024 library, package craft-motion 0.1.0. Source modules are independent of the editor, file dialogs, scene format, playback clock and GPU. Publish Cargo.toml, REVISION and src at repository root on main. Preserve the repository's README and license.
 

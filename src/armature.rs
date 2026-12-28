@@ -3,6 +3,12 @@ use crate::{ElementId,Vec2};
 use serde::{Deserialize,Serialize};
 use std::f32::consts::{PI,TAU};
 
+use std::{borrow::Cow, collections::{HashMap,HashSet}};
+#[derive(Clone,Copy,Debug,PartialEq,Serialize,Deserialize)]
+pub struct StickyJoint { pub joint:ElementId, pub strength:f32 }
+fn legacy_pin(_: &Bone)->bool { false }
+fn clear_legacy_pin(_: &mut Bone) {}
+fn is_layer_bone(_: &Bone)->bool { true }
 pub type BoneId=u64;
 #[derive(Clone,Copy,Debug,PartialEq,Serialize,Deserialize)]
 pub struct Limits {pub min:f32,pub max:f32}
@@ -35,6 +41,9 @@ impl Link {
 pub struct JointStyle {pub name:String,pub color:Option<[u8;3]>,pub rest_rotation:f32,pub show_in_clip:bool}
 #[derive(Clone,Debug,Default,PartialEq,Serialize,Deserialize)]
 pub struct Armature {
+    #[serde(default,skip_serializing_if="Vec::is_empty")] pub pinned_joints:Vec<ElementId>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")] pub sticky_joints:Vec<StickyJoint>,
+    #[serde(skip)] pub t_pose:bool,
     pub bones:Vec<Bone>,pub angle_links:Vec<Link>,
     #[serde(default,skip_serializing_if="std::collections::BTreeMap::is_empty")] pub joint_styles:std::collections::BTreeMap<u64,JointStyle>,
     #[serde(default,skip_serializing_if="std::collections::BTreeMap::is_empty")] pub pushups:std::collections::BTreeMap<u64,crate::pushup::Pushup>,
@@ -46,6 +55,8 @@ pub struct Armature {
 pub struct JointAngle {
     pub preferred:f32,pub preferred_enabled:bool,
     pub bone:BoneId,pub angle:f32,pub turn:f32,pub root_turn:f32,pub x:f32,pub y:f32,
+    #[serde(skip)] pub effector_driven:bool,
+    #[serde(skip)] pub effector_slide:bool,
     #[serde(skip)] pub stable_resolved:bool,
 }
 impl JointAngle {
@@ -118,59 +129,20 @@ impl Armature {
     }
 
 
+    pub fn contains(&self, joint:ElementId)->bool {
+        self.bones.iter().any(|b|b.parent==joint || b.child==joint)
+    }
+    pub(crate) fn is_layer_rig(&self)->bool { !self.bones.is_empty() }
+    crate::scene_constraints!();
+
     pub fn constrained_pose(&self,pose:&Pose)->Pose {
-        let mut result=pose.allowed(self);
-        if pose.0.first().is_some_and(|j|j.stable_resolved) {return result}
-        let has_springs=!self.angle_links.is_empty();
-        if has_springs {
-            let sweeps = 24u32;
-            for _ in 0..sweeps {
-                let mut largest_step = 0.0f32;
-                for link in &self.angle_links {
-                    if !link.enabled || link.stiffness <= 0.0 { continue; }
-                    let Some((joint, first, second, rest)) = self.angle_link_geometry(link.first, link.second) else { continue };
-                    if joint != link.joint { continue; }
-                    let (Some(a), Some(b)) = (self.bone(first), self.bone(second)) else { continue };
-                    let sibling = a.parent == joint && b.parent == joint;
-                    let first_incoming = a.child == joint && b.parent == joint;
-                    let second_incoming = b.child == joint && a.parent == joint;
-                    if !sibling && !first_incoming && !second_incoming { continue; }
-                    // Outward-facing world angles: for siblings, both local
-                    // angles contribute. At a parent/child joint only the
-                    // outgoing local bend changes the *relative* angle.
-                    let relative = if sibling { result.angle(second) - result.angle(first) }
-                        else if first_incoming { result.angle(second) }
-                        else { -result.angle(first) };
-                    // Subdivide stiffness across sweeps: independent links
-                    // converge together without turning a soft spring into a
-                    // rigid one merely because it is iterated 24 times.
-                    let strength = 1.0 - (1.0 - link.stiffness.clamp(0.0, 1.0)).powf(1.0 / sweeps as f32);
-                    let correction = wrapped_angle(link.rest_angle - rest - relative) * strength;
-                    if !correction.is_finite() || correction.abs() <= 1e-6 { continue; }
-                    let (da, db) = if sibling {
-                        (-correction * 0.5, correction * 0.5)
-                    } else if first_incoming {
-                        (-correction * 0.5, correction)
-                    } else {
-                        (-correction, correction * 0.5)
-                    };
-                    if da != 0.0 {
-                        let before = result.angle(first);
-                        let next = a.allow(before + da);
-                        result.set(first, next);
-                        largest_step = largest_step.max((next - before).abs());
-                    }
-                    if db != 0.0 {
-                        let before = result.angle(second);
-                        let next = b.allow(before + db);
-                        result.set(second, next);
-                        largest_step = largest_step.max((next - before).abs());
-                    }
-                }
-                if largest_step < 1e-5 { break; }
-            }
+        match self.project_pose(pose,true) {
+            Cow::Borrowed(p) => p.allowed(self),
+            Cow::Owned(p) => p,
         }
-        result
+    }
+    pub(crate) fn stable_pose(&self,pose:&Pose)->Pose {
+        self.project_pose(pose,false).into_owned()
     }
 }
 /// A pose: joint angles by bone. A bone it doesn't list is as drawn (angle 0).
