@@ -3,8 +3,8 @@ $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '../..') -ErrorAction Stop
 $revision = (Get-Content -LiteralPath 'REVISION' -Raw -ErrorAction Stop).Trim()
-if ($revision -ne 'CM-R2') { throw 'Expected CM-R2. Check the scripts and revision manifest.' }
-$commitMessage = 'CM-R2: Craft Motion library and Windows build workflow'
+if ($revision -ne 'CM-R3') { throw 'Expected CM-R3. Check the scripts and revision manifest.' }
+$commitMessage = 'CM-R3: Declare serde_json for NURBS binding and synchronize Cargo.lock'
 $revisionFiles = @(
     'Cargo.toml'
     'INTEGRATION.md'
@@ -125,6 +125,9 @@ try {
     if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '4' }
     if (-not (Test-Path -LiteralPath 'Cargo.lock' -PathType Leaf)) {
         Invoke-CargoStep 'LOCK: first build' @('generate-lockfile')
+    } else {
+        # Resolve changed manifest entries while retaining compatible locked versions.
+        Invoke-CargoStep 'LOCK: sync manifest' @('tree','--depth','0','-p','craft-motion')
     }
     if ($Mode -eq 'publish') {
         $git = Get-Command git -CommandType Application -ErrorAction Stop
