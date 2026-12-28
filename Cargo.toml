@@ -1,0 +1,10 @@
+[package]
+name = "craft-motion"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/iqch/craft-motion"
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+rayon = "1"
+craft-nurbs = { git = "https://github.com/iqch/craft-nurbs.git", rev = "dcff8349f9ce0941d21f59422e013a2bf89438bf" }
