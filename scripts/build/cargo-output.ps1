@@ -3,8 +3,8 @@ $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '../..') -ErrorAction Stop
 $revision = (Get-Content -LiteralPath 'REVISION' -Raw -ErrorAction Stop).Trim()
-if ($revision -ne 'CM-R5') { throw 'Expected CM-R5. Check the scripts and revision manifest.' }
-$commitMessage = 'CM-R5: Share Classic IK and scene rig kernels with AniCraft'
+if ($revision -ne 'CM-R6') { throw 'Expected CM-R6. Check the scripts and revision manifest.' }
+$commitMessage = 'CM-R6: Align craft-nurbs Git source with composecraft-runtime'
 $revisionFiles = @(
     'Cargo.toml'
     'INTEGRATION.md'
@@ -139,8 +139,8 @@ try {
     $graph = ($metadata -join [Environment]::NewLine) | ConvertFrom-Json -ErrorAction Stop
     $parent = $graph.resolve.nodes | Where-Object { $_.id -eq $graph.resolve.root }
     $cn = @($graph.packages | Where-Object { $_.name -eq 'craft-nurbs' -and $parent.dependencies -contains $_.id })
-    if ($cn.Count -ne 1 -or $cn[0].source -notmatch '^git\+https://github\.com/iqch/craft-nurbs(?:\.git)?#[0-9a-f]{40}$') {
-        throw 'Expected craft-nurbs from GitHub. Check Cargo path and patch overrides.'
+    if ($cn.Count -ne 1 -or $cn[0].source -notmatch '^git\+https://github\.com/iqch/craft-nurbs(?:\.git)?\?branch=main#[0-9a-f]{40}$') {
+        throw 'Expected craft-nurbs from GitHub main. Check Cargo path and patch overrides.'
     }
     [Console]::WriteLine('Resolved craft-nurbs: ' + $cn[0].source)
     if ($Mode -eq 'publish') {

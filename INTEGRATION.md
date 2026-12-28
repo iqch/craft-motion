@@ -1,3 +1,7 @@
+## CM-R6 - Shared CurveFile type
+
+Use the explicit main branch of https://github.com/iqch/craft-nurbs.git across AniCraft, craft-motion and composecraft-runtime. Publish CM-R6 first, then run `cargo update -p craft-motion` in the AC-R420 workspace before the normal build.
+
 # craft-motion CM-R5
 
 Use classic_ik::solve, solve_limited or solve_effector_target with an Armature,
