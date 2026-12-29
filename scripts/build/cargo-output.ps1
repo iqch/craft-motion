@@ -3,8 +3,8 @@ $ErrorActionPreference = 'Continue'
 $env:CARGO_TERM_COLOR = 'never'
 Set-Location -LiteralPath (Join-Path $PSScriptRoot '../..') -ErrorAction Stop
 $revision = (Get-Content -LiteralPath 'REVISION' -Raw -ErrorAction Stop).Trim()
-if ($revision -ne 'CM-R6') { throw 'Expected CM-R6. Check the scripts and revision manifest.' }
-$commitMessage = 'CM-R6: Align craft-nurbs Git source with composecraft-runtime'
+if ($revision -notmatch '^CM-R[1-9][0-9]*$') { throw 'Invalid REVISION: expected CM-R followed by a positive integer.' }
+$commitMessage = "Craft Motion $revision"
 $revisionFiles = @(
     'Cargo.toml'
     'INTEGRATION.md'
@@ -27,6 +27,7 @@ $revisionFiles = @(
     'src/skin_surface.rs'
     'src/skin_surface/harmonic.rs'
     'src/stable_ik.rs'
+    'src/stable_ik/joint_dynamics.rs'
     'src/stable_ik/preference.rs'
     'src/stable_ik/response.rs'
     'src/weights.rs'
@@ -139,8 +140,8 @@ try {
     $graph = ($metadata -join [Environment]::NewLine) | ConvertFrom-Json -ErrorAction Stop
     $parent = $graph.resolve.nodes | Where-Object { $_.id -eq $graph.resolve.root }
     $cn = @($graph.packages | Where-Object { $_.name -eq 'craft-nurbs' -and $parent.dependencies -contains $_.id })
-    if ($cn.Count -ne 1 -or $cn[0].source -notmatch '^git\+https://github\.com/iqch/craft-nurbs(?:\.git)?\?branch=main#[0-9a-f]{40}$') {
-        throw 'Expected craft-nurbs from GitHub main. Check Cargo path and patch overrides.'
+    if ($cn.Count -ne 1 -or $cn[0].source -notmatch '^git\+https://github\.com/iqch/craft-nurbs(?:\.git)?(?:\?branch=main)?#[0-9a-f]{40}$') {
+        throw 'Expected craft-nurbs from GitHub. Check Cargo path and patch overrides.'
     }
     [Console]::WriteLine('Resolved craft-nurbs: ' + $cn[0].source)
     if ($Mode -eq 'publish') {
@@ -163,7 +164,7 @@ try {
         $git = Get-Command git -CommandType Application -ErrorAction Stop
         $branch = & $git.Source symbolic-ref --quiet --short HEAD
         if ($LASTEXITCODE -ne 0) { throw 'Detached HEAD; select a branch before publication.' }
-        if ($branch -cne 'main') { throw 'KC uses origin/main. Switch to main before publishing.' }
+        if ($branch -cne 'main') { throw 'Craft Motion uses origin/main. Switch to main before publishing.' }
         Assert-PublishContext
     }
     if ($Mode -in @('test','validate','publish')) {

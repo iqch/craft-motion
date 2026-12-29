@@ -7,6 +7,8 @@ use std::f32::consts::{PI,TAU};
 use std::collections::HashMap;
 
 mod response;
+mod joint_dynamics;
+pub use joint_dynamics::{Gravity,JointDynamics};
 mod preference;
 pub use response::Dynamics;
 

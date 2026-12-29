@@ -36,9 +36,14 @@ pub struct Link {
 impl Link {
     pub fn channel_prefix(&self)->String {format!("spring/{}/{}/{}",self.joint,self.first,self.second)}
 }
-#[derive(Clone,Debug,Default,PartialEq,Serialize,Deserialize)]
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(default)]
-pub struct JointStyle {pub name:String,pub color:Option<[u8;3]>,pub rest_rotation:f32,pub show_in_clip:bool}
+pub struct JointStyle {pub name:String,pub color:Option<[u8;3]>,pub rest_rotation:f32,pub show_in_clip:bool,
+    pub dynamic:bool,#[serde(deserialize_with="positive_mass")] pub mass:f32,pub stiffness:f32,pub damp:f32}
+fn positive_mass<'de,D:serde::Deserializer<'de>>(d:D)->Result<f32,D::Error>{let v=f32::deserialize(d)?;Ok(if v.is_finite(){v.max(0.001)}else{1.})}
+impl Default for JointStyle {
+    fn default()->Self {Self{name:String::new(),color:None,rest_rotation:0.,show_in_clip:false,dynamic:false,mass:1.,stiffness:1.,damp:0.9}}
+}
 #[derive(Clone,Debug,Default,PartialEq,Serialize,Deserialize)]
 pub struct Armature {
     #[serde(default,skip_serializing_if="Vec::is_empty")] pub pinned_joints:Vec<ElementId>,
