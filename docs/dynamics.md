@@ -57,3 +57,11 @@ A dynamic joint whose subtree contains an assigned effector is blocked, includin
 ## Limitations
 
 No collision detection, contact response or general rigid-body constraints. The secondary pass enforces individual bone angle limits but does not re-run the full coupled constraint/IK solve. It does not itself serialize history. The host must maintain playback continuity and FPS. MotionCraft stores gravity on its rig layer and joint parameters in the rig; these settings were introduced without separate animated channels.
+
+## Axial springs (CM-R14)
+
+MotionCraft R103 calls `JointDynamics::apply_axial` with the same arguments as `apply_with_springs`. Choose one method per sample. AniCraft R432 still calls the angular method. In axial mode a spring changes length along the bone. Joint dynamics controls rotation. The two modes reuse the same normalized settings and downstream effector exclusion.
+
+The solver projects pivot acceleration onto the current axis. Gravity contributes only with an active dynamic owner. The implicit update uses the frequency and damping coefficients above, with extension in scene units and speed in units per second. For rest lengths of at least one unit the extension is limited to −35% through +50%. Shorter bones use one unit as the integration length. Hitting a bound clears axial speed. Zero strength or full damping restores rest length.
+
+The display pose carries transient `JointAngle::axial_strain`. FK multiplies the rest vector by `1 + axial_strain` and attaches children to the resulting tail. Keep rest geometry unchanged. Reset history when switching modes. See [curve deformation](binding.md#axial-deformation-and-independent-chains).

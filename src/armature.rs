@@ -79,6 +79,8 @@ pub struct JointAngle {
     pub bone:BoneId,pub angle:f32,pub turn:f32,pub root_turn:f32,pub x:f32,pub y:f32,
     #[serde(skip)] pub effector_driven:bool,
     #[serde(skip)] pub effector_slide:bool,
+    /// Evaluated axial strain, relative to the rest length. Never keyed.
+    #[serde(skip)] pub axial_strain:f32,
     #[serde(skip)] pub stable_resolved:bool,
 }
 impl JointAngle {

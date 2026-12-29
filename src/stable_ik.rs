@@ -64,7 +64,7 @@ impl Model {
             let (head,rotation)=if let Some(k)=self.parent[i] {
                 (out[k].tail,out[k].rotation+driver.turn+j.angle)
             } else {(self.anchor[i]+driver.slide(),driver.root_turn+j.angle)};
-            let v=self.rest[i];
+            let v=self.rest[i]*(1.+j.axial_strain);
             let (s,c)=rotation.sin_cos();
             let dir=Vec2::new(c*v.x-s*v.y,s*v.x+c*v.y);
             let bend=self.parent[i].map_or(0.,|k| {

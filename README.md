@@ -7,6 +7,7 @@ Shared Rust library for 2D skeletal animation, inverse kinematics, secondary mot
 - Hierarchical armatures, forward kinematics, angular and translation limits, angle springs.
 - Classic CCD IK with Pin and Sticky constraints; Stable IK with frame-relative continuation, multiple effectors and optional preferred angles.
 - Stable IK secondary joint dynamics with gravity, inertia, stiffness and damping, integrated with independent per-bone angular springs.
+- Axial bone springs in MotionCraft and angular bone springs in AniCraft. See [spring modes](docs/dynamics.md#axial-springs-cm-r14).
 - Reactive Push-up and Viper muscles, Hermite and rational quadratic NURBS muscle paths.
 - Geodesic and harmonic binding, capture zones, manual weights and region overrides.
 - NURBS skinning, Delta Mush and contour support.
@@ -45,4 +46,8 @@ Populate the rig with parent-first bones before solving. Maintain independent pl
 - [Build and publish](docs/build.md)
 - [Revision history](docs/changelog.md)
 
-Current documentation revision: CM-R13; numerical implementation baseline: CM-R12.
+Current documentation revision: CM-R15. Motion algorithms correspond to CM-R14.
+
+## Maintaining documentation
+
+Every substantial Craft Motion change must update this README and the affected documentation in the same revision. Follow the [release checklist](docs/build.md#documentation-checklist).

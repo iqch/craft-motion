@@ -15,5 +15,7 @@
 | R11 | Made secondary joint dynamics history cloneable for host caches. |
 | R12 | Unified per-bone angular springs and joint dynamics in a shared secondary pass; added `BoneSpring` and `apply_with_springs`. |
 | R13 | Updated README and integration/module documentation for R11–R12; no numerical changes. |
+| R14 | Added axial springs, transient FK strain, longitudinal skinning and independent-tree filtering for open curves. |
+| R15 | Documented R14 and added the same-revision README and documentation requirement. |
 
 R1–R4 and R6 entries summarize recorded development history; complete source snapshots for those revisions were not available when writing this guide. R5, R7–R9 documentation is based on available revision deltas. MotionCraft-specific scene-wide name uniqueness is not a CM revision feature.

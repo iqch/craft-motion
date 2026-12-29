@@ -12,7 +12,7 @@ impl Default for Gravity {fn default()->Self {Self{direction:0.,strength:1.}}}
 pub struct BoneSpring {pub strength:f32,pub damping:f32}
 
 #[derive(Clone,Copy)]
-struct State {angle:f32,velocity:f32,head:Vec2,head_velocity:Vec2,owner:Option<u64>,target:f32}
+struct State {extension:f32,speed:f32,angle:f32,velocity:f32,head:Vec2,head_velocity:Vec2,owner:Option<u64>,target:f32}
 #[derive(Clone,Default)]
 pub struct JointDynamics {states:HashMap<u64,State>}
 impl JointDynamics {
@@ -25,6 +25,19 @@ impl JointDynamics {
     /// Integrate joint and per-bone torques on the same world angle.
     pub fn apply_with_springs(&mut self,arm:&Armature,pose:&mut Pose,gravity:Gravity,fps:f32,
                               springs:&BTreeMap<u64,BoneSpring>) {
+        self.integrate(arm,pose,gravity,fps,springs,false);
+    }
+
+    /// Linear bone springs. Joint dynamics alone controls rotation.
+    /// Supply the current IK pose in parent-first order, never the last display pose.
+    pub fn apply_axial(&mut self,arm:&Armature,pose:&mut Pose,gravity:Gravity,fps:f32,
+                       springs:&BTreeMap<u64,BoneSpring>) {
+        self.integrate(arm,pose,gravity,fps,springs,true);
+    }
+
+    fn integrate(&mut self,arm:&Armature,pose:&mut Pose,gravity:Gravity,fps:f32,
+                 springs:&BTreeMap<u64,BoneSpring>,axial:bool) {
+        for j in &mut pose.0 {j.axial_strain=0.;}
         if arm.t_pose || arm.bones.is_empty() {self.states.clear();return}
         let dt=1./fps.max(1.);
         let dir=if gravity.direction.is_finite(){gravity.direction.to_radians()}else{0.};
@@ -64,8 +77,8 @@ impl JointDynamics {
             let head=rays[i].head;
             live.insert(b.id);
             let fresh=self.states.get(&b.id).is_none_or(|s|s.owner!=owner);
-            let state=self.states.entry(b.id).or_insert(State{angle:target,velocity:0.,head,head_velocity:Vec2::ZERO,owner,target});
-            if state.owner!=owner {*state=State{angle:target,velocity:0.,head,head_velocity:Vec2::ZERO,owner,target};}
+            let state=self.states.entry(b.id).or_insert(State{extension:0.,speed:0.,angle:target,velocity:0.,head,head_velocity:Vec2::ZERO,owner,target});
+            if state.owner!=owner {*state=State{extension:0.,speed:0.,angle:target,velocity:0.,head,head_velocity:Vec2::ZERO,owner,target};}
             if fresh {continue}
             let hv=(head-state.head)*(1./dt);
             let acceleration=(hv-state.head_velocity)*(1./dt);
@@ -76,15 +89,32 @@ impl JointDynamics {
                 let d=s.damping.max(0.);
                 (w*w,w*d/(1.-d))
             });
+            let stretch=axial && spring.is_some();
+            let angular=!axial && spring.is_some();
+            if !stretch {state.extension=0.;state.speed=0.;}
             let steps=(dt*240.).ceil().clamp(1.,240.) as usize;
             let h=dt/steps as f32;
             for step in 1..=steps {
                 let (sin,cos)=state.angle.sin_cos();
+                if stretch {
+                    // Project moving-pivot acceleration onto the current bone.
+                    // Backward Euler for the elastic and viscous terms.
+                    let along=cos*force.x+sin*force.y;
+                    state.speed=(state.speed+h*(along-k*state.extension))/(1.+h*c+h*h*k);
+                    let next=state.extension+h*state.speed;
+                    state.extension=next.clamp(-0.35*len,0.5*len);
+                    if next!=state.extension {state.speed=0.;}
+                }
+                if axial && owner.is_none() {
+                    state.angle=target;
+                    state.velocity=0.;
+                    continue
+                }
                 let torque=(cos*force.y-sin*force.x)/len;
-                let goal=if spring.is_some(){state.target+travel*(step as f32/steps as f32)}else{target};
+                let goal=if angular{state.target+travel*(step as f32/steps as f32)}else{target};
                 let a=torque+wrap(goal-state.angle)*36.*stiffness/mass;
                 state.velocity=(state.velocity+a.clamp(-2000.,2000.)*h)*damp.powf(h*24.);
-                if spring.is_some() {
+                if angular {
                     // Implicit spring, damping relative to the moving IK target.
                     state.velocity=(state.velocity+h*(k*wrap(goal-state.angle)+c*travel/dt))
                         /(1.+h*c+h*h*k);
@@ -95,6 +125,7 @@ impl JointDynamics {
                 let allowed=b.allow(local);
                 if (allowed-local).abs()>1e-5 {state.angle=goal-authored+allowed;state.velocity=0.;}
             }
+            pose.0[i].axial_strain=state.extension/len;
             pose.0[i].angle=b.allow(authored+wrap(state.angle-target));
             state.target=target;state.head=head;state.head_velocity=hv;
             model.fk(pose,&mut rays);

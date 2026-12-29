@@ -6,7 +6,7 @@ Craft Motion uses host-space 2D positions, `u64` element and bone IDs, and radia
 
 1. Sample the authored rig, pose, springs, effectors and muscle parameters at the requested frame. Resolve external attachments in host space. Populate `Armature::joint_effectors` as well as the Stable IK target list: secondary dynamics consult the former.
 2. Use `stable_ik::solve_sample` with previous accepted IK pose and previous targets for continuous playback. For Classic IK use `classic_ik::solve`, `solve_limited` or `solve_effector_target` and keep authored and constrained poses separate.
-3. Copy the IK result to a display pose. Apply `stable_ik::JointDynamics::apply_with_springs` once per timeline sample with gravity, FPS and the enabled per-bone spring map. Use `apply` if no springs are supplied. Never invoke both for the same sample. Do not feed the secondary pose back as the previous IK solution.
+3. Copy the IK result to a display pose. Call `JointDynamics::apply_axial` for length response (MC-R103) or `JointDynamics::apply_with_springs` for angular response (AC-R432) once per timeline sample with gravity, FPS and the enabled per-bone spring map. Use `apply` if no springs are supplied. Never invoke both for the same sample. Do not feed the secondary pose back as the previous IK solution.
 4. Evaluate reactive muscles using per-instance `pushup::Motion` history and a display rig.
 5. Compute posed segments using `stable_ik::segments`. Deform bound curves using `Curve::posed` or the prepared path described below.
 6. Render the evaluated geometry. Never write secondary motion back into authored keys implicitly.

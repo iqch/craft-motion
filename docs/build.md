@@ -16,3 +16,12 @@ The driver updates Craft-NURBS, checks resolved dependency identity and rejects 
 After publishing CM, update the consuming project's dependency (`cargo update -p craft-motion`) before building. Preserve a consistent lockfile and avoid local path overrides in the published configuration.
 
 These instructions describe the existing scripts; no build or test was executed for this documentation revision.
+
+## Documentation checklist
+
+For every substantial change to algorithms, defaults, public APIs, data formats, host behavior or build requirements, include the following in the same delta.
+
+- Update README.md with the visible change and current revision.
+- Update the relevant module guides and examples. Record units, defaults, limits and compatibility effects where applicable.
+- Update INTEGRATION.md when host code or the evaluation sequence changes. Identify which consumers have adopted the change.
+- Record the change in docs/changelog.md and advance REVISION. Include any new documentation paths in the publication allowlist.

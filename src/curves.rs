@@ -173,7 +173,30 @@ fn rest_segments(arm:&Armature)->Vec<Segment> {
     }).collect()
 }
 
-pub struct Prepared {source:NurbsPath,bind:Bind,rest:Vec<Segment>,path:NurbsPath,weights:Vec<Binding>}
+// Independent skeletons can share a layer. Include topology in the cache
+// since coincident rest points do not imply a shared joint.
+fn components(arm:&Armature)->Vec<u64> {
+    let mut roots=std::collections::HashMap::new();
+    arm.bones.iter().map(|b|{
+        let root=roots.get(&b.parent).copied().unwrap_or(b.parent);
+        roots.insert(b.child,root);
+        root
+    }).collect()
+}
+
+fn nearest_component(p:Vec2,rest:&[Segment],roots:&[u64])->Option<u64>{
+    let mut best=f32::INFINITY;
+    let mut result=None;
+    for (&(_,a,b),&root) in rest.iter().zip(roots) {
+        let ab=b-a;
+        let t=((p-a).dot(ab)/ab.dot(ab).max(1e-10)).clamp(0.,1.);
+        let distance=p.distance(a+ab*t);
+        if distance<best {best=distance;result=Some(root);}
+    }
+    result
+}
+
+pub struct Prepared {roots:Vec<u64>,source:NurbsPath,bind:Bind,rest:Vec<Segment>,path:NurbsPath,weights:Vec<Binding>}
 thread_local! {static CACHE:std::cell::RefCell<std::collections::VecDeque<Arc<Prepared>>>=Default::default();}
 fn refine(source:&NurbsPath)->NurbsPath {
     let budget=MAX_RIG_CONTROLS.saturating_sub(source.controls().len()).min(MAX_RIG_EXTRA_CONTROLS);
@@ -224,14 +247,15 @@ impl Curve {
     pub fn prepared(&self,arm:&Armature)->Option<Arc<Prepared>> {
         let bind=self.bind.as_ref()?;
         let rest=rest_segments(arm);
+        let roots=components(arm);
         if rest.is_empty(){return None}
         CACHE.with(|cache|{
             let mut cache=cache.borrow_mut();
-            let index=cache.iter().position(|p|p.source==self.path && p.bind==*bind && p.rest==rest);
+            let index=cache.iter().position(|p|p.source==self.path && p.bind==*bind && p.rest==rest && p.roots==roots);
             if let Some(i)=index {let hit=cache.remove(i).unwrap();cache.push_front(hit);}
             else {
-                let (path,weights)=prepare(self,bind,&rest);
-                cache.push_front(Arc::new(Prepared{source:self.path.clone(),path,bind:bind.clone(),rest,weights}));
+                let (path,weights)=prepare(self,bind,&rest,&roots);
+                cache.push_front(Arc::new(Prepared{roots,source:self.path.clone(),path,bind:bind.clone(),rest,weights}));
                 cache.truncate(32);
             }
             cache.front().cloned()
@@ -250,7 +274,7 @@ impl Curve {
                     let Some(&(x,y))=world.get(j) else{continue};
                     if (b-a).length()<=1e-6 || (y-x).length()<=1e-6 {continue}
                     let u=(b-a).normalized();let v=(y-x).normalized();
-                    let dest=x+v*((p-a).dot(u))+v.perp()*((p-a).dot(u.perp()));
+                    let dest=x+(y-x)*((p-a).dot(u)/(b-a).length())+v.perp()*((p-a).dot(u.perp()));
                     q=q+(dest-p)*weight;
                 }
                 q=q+crate::pushup::displacement(arm,world,q);
@@ -271,9 +295,20 @@ impl Curve {
     }
 }
 
-fn prepare(curve:&Curve,bind:&Bind,rest:&[Segment])->(NurbsPath,Vec<Binding>){
+fn prepare(curve:&Curve,bind:&Bind,rest:&[Segment],roots:&[u64])->(NurbsPath,Vec<Binding>){
                 let path=if bind.bone.is_some(){curve.path.clone()}else{refine(&curve.path)};
                 let sites=owned_spline_attachments(&path).unwrap_or_else(|_|path.controls().iter().map(point).collect());
+                // Restrict only unambiguous, automatically bound open paths.
+                // Explicit regions, manual painting and multi-rig paths keep their scope.
+                let local;
+                let rest=if !path.is_periodic() && bind.bone.is_none()
+                    && !bind.regions.iter().any(|(_,r)|r.active) && !bind.manual.iter().any(|m|m.manual)
+                    && roots.iter().any(|r|Some(r)!=roots.first())
+                    && let Some(root)=sites.first().and_then(|&p|nearest_component(p,rest,roots))
+                    && sites.iter().all(|&p|nearest_component(p,rest,roots)==Some(root)) {
+                    local=rest.iter().zip(roots).filter_map(|(&s,&r)|(r==root).then_some(s)).collect::<Vec<_>>();
+                    local.as_slice()
+                }else{rest};
                 let captures:Vec<_>=rest.iter().map(|s|bind.capture(s.0,s.1.distance(s.2))).collect();
                 let mut weights=if let Some(id)=bind.bone {
                     vec![Binding{bones:vec![Influence(id,1.)],manual:true};sites.len()]
@@ -322,10 +357,11 @@ impl Curve {
     pub fn binding_points(&self,arm:&Armature)->Option<(NurbsPath,Vec<Binding>)>{
         let bind=self.bind.as_ref()?;
         let rest=rest_segments(arm);
+        let roots=components(arm);
         Some(CACHE.with(|cache|{
             let mut cache=cache.borrow_mut();
-            if let Some(i)=cache.iter().position(|p|p.source==self.path && p.bind==*bind && p.rest==rest) {let hit=cache.remove(i).unwrap();cache.push_front(hit);}
-            else {let (path,weights)=prepare(self,bind,&rest);cache.push_front(Arc::new(Prepared{source:self.path.clone(),bind:bind.clone(),rest,path,weights}));cache.truncate(32);}
+            if let Some(i)=cache.iter().position(|p|p.source==self.path && p.bind==*bind && p.rest==rest && p.roots==roots) {let hit=cache.remove(i).unwrap();cache.push_front(hit);}
+            else {let (path,weights)=prepare(self,bind,&rest,&roots);cache.push_front(Arc::new(Prepared{roots,source:self.path.clone(),bind:bind.clone(),rest,path,weights}));cache.truncate(32);}
             (cache[0].path.clone(),cache[0].weights.clone())
         }))
     }
