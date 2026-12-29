@@ -8,7 +8,7 @@ pub struct Gravity {pub direction:f32,pub strength:f32}
 impl Default for Gravity {fn default()->Self {Self{direction:0.,strength:1.}}}
 #[derive(Clone,Copy)]
 struct State {angle:f32,velocity:f32,head:Vec2,head_velocity:Vec2,owner:u64}
-#[derive(Default)]
+#[derive(Clone,Default)]
 pub struct JointDynamics {states:HashMap<u64,State>}
 impl JointDynamics {
     /// Apply after Stable IK and before skinning, once per timeline sample.
