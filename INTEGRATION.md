@@ -6,7 +6,7 @@ Craft Motion uses host-space 2D positions, `u64` element and bone IDs, and radia
 
 1. Sample the authored rig, pose, springs, effectors and muscle parameters at the requested frame. Resolve external attachments in host space. Populate `Armature::joint_effectors` as well as the Stable IK target list: secondary dynamics consult the former.
 2. Use `stable_ik::solve_sample` with previous accepted IK pose and previous targets for continuous playback. For Classic IK use `classic_ik::solve`, `solve_limited` or `solve_effector_target` and keep authored and constrained poses separate.
-3. Copy the IK result to a display pose. Call `JointDynamics::apply_axial` for length response (MC-R103) or `JointDynamics::apply_with_springs` for angular response (AC-R432) once per timeline sample with gravity, FPS and the enabled per-bone spring map. Use `apply` if no springs are supplied. Never invoke both for the same sample. Do not feed the secondary pose back as the previous IK solution.
+3. Copy the IK result to a display pose. Call `JointDynamics::apply_axial` for length response (MC-R103 and AC-R434) or `JointDynamics::apply_with_springs` for legacy angular response once per timeline sample with gravity, FPS and the enabled per-bone spring map. Use `apply` if no springs are supplied. Never invoke both for the same sample. Do not feed the secondary pose back as the previous IK solution.
 4. Evaluate reactive muscles using per-instance `pushup::Motion` history and a display rig.
 5. Compute posed segments using `stable_ik::segments`. Deform bound curves using `Curve::posed` or the prepared path described below.
 6. Render the evaluated geometry. Never write secondary motion back into authored keys implicitly.
@@ -28,3 +28,8 @@ The exported macros `scene_fk!`, `classic_ik_kernel!`, `scene_constraints!`, `sc
 Use `serde` defaults for legacy optional settings. `t_pose`, evaluated Viper sections, joint effectors and transient pose flags are not serialized by the native armature model; the host reconstructs them. Empty names represent automatic names. CM normalizes explicit names during serialization/deserialization; host UI should validate edits before assignment. Scene-wide uniqueness is a MotionCraft policy, not a CM invariant.
 
 See the individual module guides for limits and parameter semantics.
+
+
+### CM-R16 — Host axial FK
+
+`scene_fk!(@with callback)` accepts a host function `(arm, bone, pose, head, rigid_transform) -> (carrier, skin_transform)`. The carrier propagates to descendants; the skin transform maps rest geometry and determines the displayed tail. Use a translated rigid carrier and a longitudinally scaled skin transform for axial springs. The no-argument macro retains rigid behavior. AniCraft R434 uses this extension; native MotionCraft FK and the axial integrator are unchanged.

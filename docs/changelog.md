@@ -19,3 +19,8 @@
 | R15 | Documented R14 and added the same-revision README and documentation requirement. |
 
 R1–R4 and R6 entries summarize recorded development history; complete source snapshots for those revisions were not available when writing this guide. R5, R7–R9 documentation is based on available revision deltas. MotionCraft-specific scene-wide name uniqueness is not a CM revision feature.
+
+
+### CM-R16 — Host axial FK
+
+`scene_fk!(@with callback)` accepts a host function `(arm, bone, pose, head, rigid_transform) -> (carrier, skin_transform)`. The carrier propagates to descendants; the skin transform maps rest geometry and determines the displayed tail. Use a translated rigid carrier and a longitudinally scaled skin transform for axial springs. The no-argument macro retains rigid behavior. AniCraft R434 uses this extension; native MotionCraft FK and the axial integrator are unchanged.

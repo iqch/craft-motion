@@ -3,7 +3,8 @@
 /// Specialize the shared kernel on the host rig and geometry types.
 #[macro_export]
 macro_rules! scene_fk {
-    () => {
+    () => { $crate::scene_fk!(@with |_: &Armature, _: &Bone, _: &Pose, _: Vec2, wc: Affine| (wc, wc)); };
+    (@with $stretch:expr) => {
 /// `R(angle)` about point `j`.
 pub(crate) fn turn_about(j: Vec2, angle: f32) -> Affine {
     Affine::translate(j.x, j.y).mul(&Affine::rotate(angle)).mul(&Affine::translate(-j.x, -j.y))
@@ -35,6 +36,7 @@ pub fn place(arm: &Armature, elements: &[Arc<Element>], pose: &Pose) -> HashMap<
     let resolved = arm.constrained_pose(pose);
     let pose = resolved.as_ref();
     let mut world: HashMap<ElementId, Affine> = elements.iter().map(|e| (e.id, e.transform)).collect();
+    let mut skin_world = HashMap::new();
     for b in &arm.bones {
         // Native rigs have one identity root joint in the armature coordinate system.
         // No proxy element is inserted in any keyframe or saved document.
@@ -44,14 +46,17 @@ pub fn place(arm: &Armature, elements: &[Arc<Element>], pose: &Pose) -> HashMap<
         if b.shape.is_none() && b.native.is_none() && !b.layer_joint && !world.contains_key(&b.child) {
             continue;
         }
-        let (_, wc, _) = if b.layer_joint { layer_rig_joint(arm, b, &wp, pose) } else {
+        let (head, wc, _) = if b.layer_joint { layer_rig_joint(arm, b, &wp, pose) } else {
             let (head, child) = joint(b, &wp, b.allow(pose.angle(b.id)), b.allow_slide(pose.slide(b.id)));
             (head, child, b.allow_slide(pose.slide(b.id)))
         };
-        if wc.is_finite() {
-            world.insert(b.child, wc);
+        let (carrier, skin) = ($stretch)(arm, b, pose, head, wc);
+        if carrier.is_finite() && skin.is_finite() {
+            world.insert(b.child, carrier);
+            skin_world.insert(b.child, skin);
         }
     }
+    world.extend(skin_world);
     world
 }
 
@@ -94,15 +99,18 @@ pub fn bones_at(arm: &Armature, elements: &[Arc<Element>], pose: &Pose) -> Vec<B
     // The elements are where they show. Joint nodes inside shapes are no elements: forward
     // kinematics places them from what they hang from.
     let mut world: HashMap<ElementId, Affine> = elements.iter().map(|e| (e.id, e.transform)).collect();
+    let mut skin_world = HashMap::new();
     for b in arm.bones.iter().filter(|b| b.shape.is_some() || b.native.is_some() || b.layer_joint) {
         if (b.native.is_some() || b.layer_joint) && arm.bone_into(b.parent).is_none() { world.entry(b.parent).or_insert(Affine::IDENTITY); }
         let Some(wp) = world.get(&b.parent).copied() else { continue };
-        let (_, wc, _) = if b.layer_joint { layer_rig_joint(arm, b, &wp, pose) } else {
+        let (head, wc, _) = if b.layer_joint { layer_rig_joint(arm, b, &wp, pose) } else {
             let (head, child) = joint(b, &wp, b.allow(pose.angle(b.id)), b.allow_slide(pose.slide(b.id)));
             (head, child, b.allow_slide(pose.slide(b.id)))
         };
-        if wc.is_finite() {
-            world.insert(b.child, wc);
+        let (carrier, skin) = ($stretch)(arm, b, pose, head, wc);
+        if carrier.is_finite() && skin.is_finite() {
+            world.insert(b.child, carrier);
+            skin_world.insert(b.child, skin);
         }
     }
     arm.bones
@@ -116,7 +124,7 @@ pub fn bones_at(arm: &Armature, elements: &[Arc<Element>], pose: &Pose) -> Vec<B
                 let slide = b.allow_slide(pose.slide(b.id));
                 (wp.apply(b.head) + slide_step(wp, slide), slide)
             };
-            let tail = wc.apply(b.tail);
+            let tail = skin_world.get(&b.child).unwrap_or(wc).apply(b.tail);
             let tangent = (tail - head).normalized();
             let tangent = if tangent == Vec2::ZERO { Vec2::new(1.0, 0.0) } else { tangent };
             let pushup = if b.layer_joint { arm.joint_pushup(b.parent) } else { b.pushup };

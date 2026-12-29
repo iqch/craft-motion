@@ -60,8 +60,13 @@ No collision detection, contact response or general rigid-body constraints. The 
 
 ## Axial springs (CM-R14)
 
-MotionCraft R103 calls `JointDynamics::apply_axial` with the same arguments as `apply_with_springs`. Choose one method per sample. AniCraft R432 still calls the angular method. In axial mode a spring changes length along the bone. Joint dynamics controls rotation. The two modes reuse the same normalized settings and downstream effector exclusion.
+MotionCraft R103 calls `JointDynamics::apply_axial` with the same arguments as `apply_with_springs`. Choose one method per sample. AniCraft R434 uses the axial method; R432–R433 used the angular method. In axial mode a spring changes length along the bone. Joint dynamics controls rotation. The two modes reuse the same normalized settings and downstream effector exclusion.
 
 The solver projects pivot acceleration onto the current axis. Gravity contributes only with an active dynamic owner. The implicit update uses the frequency and damping coefficients above, with extension in scene units and speed in units per second. For rest lengths of at least one unit the extension is limited to −35% through +50%. Shorter bones use one unit as the integration length. Hitting a bound clears axial speed. Zero strength or full damping restores rest length.
 
 The display pose carries transient `JointAngle::axial_strain`. FK multiplies the rest vector by `1 + axial_strain` and attaches children to the resulting tail. Keep rest geometry unchanged. Reset history when switching modes. See [curve deformation](binding.md#axial-deformation-and-independent-chains).
+
+
+### CM-R16 — Host axial FK
+
+`scene_fk!(@with callback)` accepts a host function `(arm, bone, pose, head, rigid_transform) -> (carrier, skin_transform)`. The carrier propagates to descendants; the skin transform maps rest geometry and determines the displayed tail. Use a translated rigid carrier and a longitudinally scaled skin transform for axial springs. The no-argument macro retains rigid behavior. AniCraft R434 uses this extension; native MotionCraft FK and the axial integrator are unchanged.

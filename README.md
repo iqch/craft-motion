@@ -7,7 +7,7 @@ Shared Rust library for 2D skeletal animation, inverse kinematics, secondary mot
 - Hierarchical armatures, forward kinematics, angular and translation limits, angle springs.
 - Classic CCD IK with Pin and Sticky constraints; Stable IK with frame-relative continuation, multiple effectors and optional preferred angles.
 - Stable IK secondary joint dynamics with gravity, inertia, stiffness and damping, integrated with independent per-bone angular springs.
-- Axial bone springs in MotionCraft and angular bone springs in AniCraft. See [spring modes](docs/dynamics.md#axial-springs-cm-r14).
+- Axial bone springs in MotionCraft and AniCraft Stable LayerRig. See [spring modes](docs/dynamics.md#axial-springs-cm-r14).
 - Reactive Push-up and Viper muscles, Hermite and rational quadratic NURBS muscle paths.
 - Geodesic and harmonic binding, capture zones, manual weights and region overrides.
 - NURBS skinning, Delta Mush and contour support.
@@ -46,8 +46,13 @@ Populate the rig with parent-first bones before solving. Maintain independent pl
 - [Build and publish](docs/build.md)
 - [Revision history](docs/changelog.md)
 
-Current documentation revision: CM-R15. Motion algorithms correspond to CM-R14.
+Current revision: CM-R16.
 
 ## Maintaining documentation
 
 Every substantial Craft Motion change must update this README and the affected documentation in the same revision. Follow the [release checklist](docs/build.md#documentation-checklist).
+
+
+### CM-R16 — Host axial FK
+
+`scene_fk!(@with callback)` accepts a host function `(arm, bone, pose, head, rigid_transform) -> (carrier, skin_transform)`. The carrier propagates to descendants; the skin transform maps rest geometry and determines the displayed tail. Use a translated rigid carrier and a longitudinally scaled skin transform for axial springs. The no-argument macro retains rigid behavior. AniCraft R434 uses this extension; native MotionCraft FK and the axial integrator are unchanged.
