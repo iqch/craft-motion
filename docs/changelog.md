@@ -12,5 +12,8 @@
 | R8 | Removed hard-coded revision check; updated publication allowlist for dynamics. |
 | R9 | Added ASCII rig identifier validation and serialization normalization. |
 | R10 | Documentation and publication allowlist update; no numerical changes. |
+| R11 | Made secondary joint dynamics history cloneable for host caches. |
+| R12 | Unified per-bone angular springs and joint dynamics in a shared secondary pass; added `BoneSpring` and `apply_with_springs`. |
+| R13 | Updated README and integration/module documentation for R11–R12; no numerical changes. |
 
 R1–R4 and R6 entries summarize recorded development history; complete source snapshots for those revisions were not available when writing this guide. R5, R7–R9 documentation is based on available revision deltas. MotionCraft-specific scene-wide name uniqueness is not a CM revision feature.

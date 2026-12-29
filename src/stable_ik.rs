@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 mod response;
 mod joint_dynamics;
-pub use joint_dynamics::{Gravity,JointDynamics};
+pub use joint_dynamics::{Gravity,JointDynamics,BoneSpring};
 mod preference;
 pub use response::Dynamics;
 

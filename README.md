@@ -6,7 +6,7 @@ Shared Rust library for 2D skeletal animation, inverse kinematics, secondary mot
 
 - Hierarchical armatures, forward kinematics, angular and translation limits, angle springs.
 - Classic CCD IK with Pin and Sticky constraints; Stable IK with frame-relative continuation, multiple effectors and optional preferred angles.
-- Stable IK secondary joint dynamics with gravity, inertia, stiffness and damping.
+- Stable IK secondary joint dynamics with gravity, inertia, stiffness and damping, integrated with independent per-bone angular springs.
 - Reactive Push-up and Viper muscles, Hermite and rational quadratic NURBS muscle paths.
 - Geodesic and harmonic binding, capture zones, manual weights and region overrides.
 - NURBS skinning, Delta Mush and contour support.
@@ -45,4 +45,4 @@ Populate the rig with parent-first bones before solving. Maintain independent pl
 - [Build and publish](docs/build.md)
 - [Revision history](docs/changelog.md)
 
-Current documentation revision: CM-R10; numerical implementation baseline: CM-R9.
+Current documentation revision: CM-R13; numerical implementation baseline: CM-R12.

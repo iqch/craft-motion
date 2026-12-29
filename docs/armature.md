@@ -10,6 +10,8 @@
 
 `Link` relates two bones at a joint with `enabled`, `rest_angle` and `stiffness`. `channel_prefix` identifies its spring channels. `JointAngle::preferred_enabled` activates the optional `preferred` angle; it is a secondary objective, not an effector or hard limit.
 
+Per-bone secondary angular springs (`stable_ik::BoneSpring`) are separate from `Link` and are supplied by the host as a map keyed by bone ID. See [dynamics](dynamics.md).
+
 ## Names
 
 `armature::valid_rig_identifier` accepts ASCII `[A-Za-z_][A-Za-z0-9_]*`. `normalize_rig_identifier` replaces unsupported characters with underscores and prefixes an underscore when needed. Empty stored names are preserved by serde as automatic-name sentinels; `Bone::display_name` and `Armature::joint_name` resolve defaults such as `Bone_12` and `Joint_15`. Public fields remain mutable; callers must validate direct edits. CM does not enforce uniqueness across scenes. MotionCraft enforces unique bone names at scene scope.

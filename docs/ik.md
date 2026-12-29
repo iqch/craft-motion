@@ -33,4 +33,6 @@ Stable IK reconstructs a continuous target path, uses accepted frame-relative co
 
 `solve_drag` supports direct manipulation; `restore_carriers` restores authored carrier channels; `segments` evaluates world-space bone endpoints. `Armature::driven_bones` marks effector paths and descendants; adjacent sibling branches remain free unless their shared parent is controlled. Use `angle_driven` to guard direct angle editing. An assigned zero-strength effector still counts for ownership policy.
 
+After solving, use the separate [secondary dynamics pass](dynamics.md) for joint dynamics and per-bone springs. Do not feed its evaluated pose back into the accepted IK history.
+
 Stable IK is intended for forward sequential evaluation. Reverse scrubbing must reconstruct history rather than integrate backwards. No absolute guarantee of convergence, zero flips or exact physical behavior is implied.
