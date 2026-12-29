@@ -9,17 +9,34 @@ pub struct StickyJoint { pub joint:ElementId, pub strength:f32 }
 fn legacy_pin(_: &Bone)->bool { false }
 fn clear_legacy_pin(_: &mut Bone) {}
 fn is_layer_bone(_: &Bone)->bool { true }
+/// ASCII identifier shared by rig editors and serialized rig data.
+pub fn valid_rig_identifier(name:&str)->bool {
+    let mut chars=name.bytes();
+    chars.next().is_some_and(|c|c.is_ascii_alphabetic() || c==b'_') && chars.all(|c|c.is_ascii_alphanumeric() || c==b'_')
+}
+pub fn normalize_rig_identifier(name:&str)->String {
+    let mut out:String=name.chars().map(|c|if c.is_ascii_alphanumeric() || c=='_' {c}else{'_'}).collect();
+    if out.is_empty() || out.as_bytes()[0].is_ascii_digit(){out.insert(0,'_');}
+    out
+}
+fn deserialize_rig_name<'de,D:serde::Deserializer<'de>>(d:D)->Result<String,D::Error>{
+    let name=String::deserialize(d)?;
+    Ok(if name.is_empty(){name}else{normalize_rig_identifier(&name)})
+}
+fn serialize_rig_name<S:serde::Serializer>(name:&String,s:S)->Result<S::Ok,S::Error>{
+    if name.is_empty(){s.serialize_str(name)}else{s.serialize_str(&normalize_rig_identifier(name))}
+}
 pub type BoneId=u64;
 #[derive(Clone,Copy,Debug,PartialEq,Serialize,Deserialize)]
 pub struct Limits {pub min:f32,pub max:f32}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct Bone {
-    pub id:BoneId, pub name:String, pub parent:ElementId, pub child:ElementId,
+    pub id:BoneId, #[serde(deserialize_with="deserialize_rig_name",serialize_with="serialize_rig_name")] pub name:String, pub parent:ElementId, pub child:ElementId,
     pub head:Vec2, pub tail:Vec2, pub color:[u8;3],
     pub limits:Option<Limits>, pub slide_x:Option<Limits>, pub slide_y:Option<Limits>,
 }
 impl Bone {
-    pub fn display_name(&self)->String {if self.name.trim().is_empty(){format!("Bone {}",self.id)}else{self.name.clone()}}
+    pub fn display_name(&self)->String {if self.name.trim().is_empty(){format!("Bone_{}",self.id)}else{normalize_rig_identifier(&self.name)}}
     pub fn allow(&self,a:f32)->f32 {
         if a.is_finite(){self.limits.map_or(a,|l|a.clamp(l.min,l.max))}else{0.}
     }
@@ -38,7 +55,7 @@ impl Link {
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(default)]
-pub struct JointStyle {pub name:String,pub color:Option<[u8;3]>,pub rest_rotation:f32,pub show_in_clip:bool,
+pub struct JointStyle {#[serde(deserialize_with="deserialize_rig_name",serialize_with="serialize_rig_name")] pub name:String,pub color:Option<[u8;3]>,pub rest_rotation:f32,pub show_in_clip:bool,
     pub dynamic:bool,#[serde(deserialize_with="positive_mass")] pub mass:f32,pub stiffness:f32,pub damp:f32}
 fn positive_mass<'de,D:serde::Deserializer<'de>>(d:D)->Result<f32,D::Error>{let v=f32::deserialize(d)?;Ok(if v.is_finite(){v.max(0.001)}else{1.})}
 impl Default for JointStyle {
@@ -71,7 +88,7 @@ impl JointAngle {
 pub fn wrapped_angle(a:f32)->f32 {(a+PI).rem_euclid(TAU)-PI}
 impl Armature {
     pub fn joint_name(&self,id:u64)->String {
-        self.joint_styles.get(&id).filter(|s|!s.name.trim().is_empty()).map(|s|s.name.clone()).unwrap_or_else(||format!("Joint {id}"))
+        self.joint_styles.get(&id).filter(|s|!s.name.trim().is_empty()).map(|s|normalize_rig_identifier(&s.name)).unwrap_or_else(||format!("Joint_{id}"))
     }
     pub fn ensure_joint_name(&mut self,id:u64){
         let name=self.joint_name(id);
