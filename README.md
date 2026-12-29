@@ -1,1 +1,48 @@
-# craft-motion
+# Craft Motion
+
+Shared Rust library for 2D skeletal animation, inverse kinematics, secondary motion and NURBS deformation. Part of the Any Crafts ecosystem; used by MotionCraft and AniCraft. The library owns numerical algorithms and rig data, not editor widgets, document timelines or rendering.
+
+## Features
+
+- Hierarchical armatures, forward kinematics, angular and translation limits, angle springs.
+- Classic CCD IK with Pin and Sticky constraints; Stable IK with frame-relative continuation, multiple effectors and optional preferred angles.
+- Stable IK secondary joint dynamics with gravity, inertia, stiffness and damping.
+- Reactive Push-up and Viper muscles, Hermite and rational quadratic NURBS muscle paths.
+- Geodesic and harmonic binding, capture zones, manual weights and region overrides.
+- NURBS skinning, Delta Mush and contour support.
+- Shared host-specialized scene kernels for AniCraft integration.
+
+## Install
+
+Rust edition 2024. Add to the host's `Cargo.toml`:
+
+```toml
+[dependencies]
+craft-motion = { git = "https://github.com/iqch/craft-motion", branch = "main" }
+```
+
+Use the same Craft-NURBS Git source identity throughout the dependency graph. Update with `cargo update -p craft-motion`. Commit the host lockfile as appropriate.
+
+## Quick start
+
+```rust
+use craft_motion::{Armature, Pose, stable_ik};
+
+let rig = Armature::default();
+let pose = Pose::default();
+let segments = stable_ik::segments(&rig, &pose);
+```
+
+Populate the rig with parent-first bones before solving. Maintain independent playback histories per rig. Solve IK, apply secondary dynamics, evaluate muscles and deform geometry in that order. See [integration](INTEGRATION.md) for the complete lifecycle.
+
+## Documentation
+
+- [Armature and pose](docs/armature.md)
+- [Inverse kinematics](docs/ik.md)
+- [Joint dynamics](docs/dynamics.md)
+- [Binding and deformation](docs/binding.md)
+- [Reactive muscles](docs/muscles.md)
+- [Build and publish](docs/build.md)
+- [Revision history](docs/changelog.md)
+
+Current documentation revision: CM-R10; numerical implementation baseline: CM-R9.
