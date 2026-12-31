@@ -104,15 +104,59 @@ impl Pushup {
         self.scale=bounded(self.scale,1.,0.05,8.,self.scale_limits);
     }
 }
+/// Independently authored muscle. The guide is a geometric reference, not an owner.
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+pub struct MuscleChain {
+    pub id:u64,
+    pub name:String,
+    pub color:[u8;3],
+    pub active:bool,
+    pub guide_joint:u64,
+    pub settings:Pushup,
+}
+impl MuscleChain {
+    pub fn new(arm:&Armature,id:u64,first:u64,second:u64)->Option<Self>{
+        if first==second || arm.muscles.iter().any(|m|m.id==id){return None}
+        let a=arm.bone(first)?;let b=arm.bone(second)?;
+        let guide_joint=[a.parent,a.child].into_iter().find(|j|*j==b.parent || *j==b.child).unwrap_or(a.child);
+        let mut m=Muscle::new(arm,guide_joint)?;
+        m.anchors=[Anchor{bone:first,u:0.5,normal:0.},Anchor{bone:second,u:0.5,normal:0.}];
+        Some(Self{id,name:format!("Muscle_{id}"),color:[182,140,67],active:true,guide_joint,settings:Pushup{muscle:Some(m),..Default::default()}})
+    }
+    pub fn channel_prefix(&self)->String {format!("muscle/{}",self.id)}
+    pub fn visit_channels(&mut self,mut visit:impl FnMut(&str,&mut f32)){
+        let mut active=self.active as u8 as f32;visit("active",&mut active);self.active=active>=0.5;
+        for (i,c) in self.color.iter_mut().enumerate(){let mut v=*c as f32;visit(["color_r","color_g","color_b"][i],&mut v);*c=v.clamp(0.,255.).round() as u8;}
+        self.settings.visit_channels(visit);
+    }
+}
+impl Armature {
+    /// Explicit migration; returns old joint to new muscle ID for host channel remapping.
+    pub fn migrate_joint_muscles(&mut self)->Vec<(u64,u64)>{
+        let mut mapping=Vec::new();let mut id=0u64;
+        for (&joint,p) in &mut self.pushups {
+            if p.muscle.is_none(){continue}
+            while self.muscles.iter().any(|m|m.id==id){id+=1;}
+            let settings=*p;
+            self.muscles.push(MuscleChain{id,name:format!("Muscle_{id}"),color:[182,140,67],active:true,guide_joint:joint,settings});
+            // The old pushup is represented by the new object, not applied twice.
+            p.muscle=None;p.enabled=false;
+            mapping.push((joint,id));id+=1;
+        }
+        mapping
+    }
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq,PartialOrd,Ord)]
+enum MotionKey { Joint(u64), Muscle(u64) }
 pub fn displacement(arm:&Armature,world:&[(Vec2,Vec2)],point:Vec2)->Vec2 {
     let mut delta=Vec2::ZERO;let mut reactive=Vec2::ZERO;let mut total=0.;
-    for (&joint,p) in &arm.pushups {
+    for (key,joint,p) in arm.pushups.iter().map(|(&j,p)|(MotionKey::Joint(j),j,p)).chain(arm.muscles.iter().filter(|m|m.active).map(|m|(MotionKey::Muscle(m.id),m.guide_joint,&m.settings))) {
         let mut p=*p;p.constrain();
         if !p.enabled || p.radius<=0. || p.falloff<=0. {continue}
         if p.muscle.is_some_and(|m|m.enabled && m.chain_enabled) {
             let preview;
-            let sections=if let Some(s)=arm.viper.get(&joint){s}else{
-                let Some(s)=viper::sections(arm,joint,world) else{continue};
+            let sections=if let Some(s)=match key {MotionKey::Joint(j)=>arm.viper.get(&j),MotionKey::Muscle(id)=>arm.muscle_viper.get(&id)}{s}else{
+                let Some(s)=viper::sections_for(arm,joint,p,world) else{continue};
                 preview=s;&preview
             };
             let (local,w)=viper::deformation(sections,point,&p);
@@ -182,13 +226,13 @@ impl Axis {
 
 
 #[derive(Default)]
-pub struct Motion { chains:std::collections::BTreeMap<u64,viper::History>, states:std::collections::BTreeMap<u64,([u64;2],[Axis;3])> }
+pub struct Motion { chains:std::collections::BTreeMap<MotionKey,viper::History>, states:std::collections::BTreeMap<MotionKey,([u64;2],[Axis;3])> }
 impl Motion {
     pub fn apply(&mut self,arm:&mut Armature,world:&[(Vec2,Vec2)],fps:f32){
         let mut next=std::collections::BTreeMap::new();
         let mut chains=std::collections::BTreeMap::new();
-        arm.viper.clear();
-        for (&joint,p) in &mut arm.pushups {
+        arm.viper.clear();arm.muscle_viper.clear();
+        for (key,joint,p) in arm.pushups.iter_mut().map(|(&j,p)|(MotionKey::Joint(j),j,p)).chain(arm.muscles.iter_mut().filter(|m|m.active).map(|m|(MotionKey::Muscle(m.id),m.guide_joint,&mut m.settings))) {
             let settings=*p;
             let Some(m)=p.muscle.as_mut() else{continue};m.motion=None;
             if !p.enabled || !m.enabled || !(m.chain_enabled || m.center_motion.enabled || m.radius_motion.enabled){continue}
@@ -198,9 +242,9 @@ impl Motion {
             let Some((i,bone))=arm.bones.iter().enumerate().find(|(_,b)|b.child==joint).or_else(||arm.bones.iter().enumerate().find(|(_,b)|b.parent==joint)) else{continue};
             let Some(&(h,t))=world.get(i) else{continue};let axis=(t-h).normalized();let center=if bone.child==joint{t}else{h};
             if m.chain_enabled {
-                let (history,sections)=viper::solve(*m,settings,x,y,rest,axis,center,[da,db],self.chains.remove(&joint),fps);
-                arm.viper.insert(joint,sections);
-                chains.insert(joint,history);
+                let (history,sections)=viper::solve(*m,settings,x,y,rest,axis,center,[da,db],self.chains.remove(&key),fps);
+                match key {MotionKey::Joint(j)=>{arm.viper.insert(j,sections);},MotionKey::Muscle(id)=>{arm.muscle_viper.insert(id,sections);}}
+                chains.insert(key,history);
                 continue
             }
             let ratio=len/rest;let gain=m.strength.clamp(0.,1.);
@@ -208,9 +252,9 @@ impl Motion {
             let q=center+axis*p.along+axis.perp()*p.normal+extra;
             let target=[q.x,q.y,p.radius*(p.scale+gain*(ratio.max(1./64.).sqrt().recip()-1.))];
             let config=m.anchors.map(|a|a.bone);let mut axes=target.map(Axis::rest);
-            if let Some((_,previous))=self.states.remove(&joint).filter(|(old,_)|*old==config){axes=previous;for i in 0..3 {let (cfg,bound)=if i==2{(m.radius_motion,p.radius*2.)}else{(m.center_motion,p.falloff)};axes[i].advance(target[i],cfg,fps.clamp(1.,240.),bound);}}
+            if let Some((_,previous))=self.states.remove(&key).filter(|(old,_)|*old==config){axes=previous;for i in 0..3 {let (cfg,bound)=if i==2{(m.radius_motion,p.radius*2.)}else{(m.center_motion,p.falloff)};axes[i].advance(target[i],cfg,fps.clamp(1.,240.),bound);}}
             m.motion=Some((Vec2::new(axes[0].position-target[0],axes[1].position-target[1])*gain,(axes[2].position-target[2])*gain));
-            next.insert(joint,(config,axes));
+            next.insert(key,(config,axes));
         }
         self.chains=chains;self.states=next;
     }

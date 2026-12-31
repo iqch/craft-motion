@@ -286,7 +286,7 @@ impl Curve {
                 for &i in data.path.corners(){if let Some(flag)=bound.get_mut(i){*flag=false;}}
                 posed=crate::skin_mush::delta_mush_contour(&rest_points,&posed,&bound,data.path.is_periodic());
             }
-            if !arm.viper.is_empty() {
+            if !arm.viper.is_empty() || !arm.muscle_viper.is_empty() {
                 crate::pushup::viper::support_contour(arm,&rest_points,&mut posed);
             }
             if posed==rest_points {return data.path.clone()}

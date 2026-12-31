@@ -181,6 +181,14 @@ pub(super) fn solve(m:Muscle,p:Pushup,x:Vec2,y:Vec2,rest:f32,axis:Vec2,joint:Vec
 pub fn sections(arm:&Armature,joint:u64,world:&[(Vec2,Vec2)])->Option<Vec<Section>> {
     if let Some(s)=arm.viper.get(&joint){return Some(s.clone())}
     let p=*arm.pushups.get(&joint)?;
+    sections_for(arm,joint,p,world)
+}
+pub fn muscle_sections(arm:&Armature,id:u64,world:&[(Vec2,Vec2)])->Option<Vec<Section>> {
+    let m=arm.muscles.iter().find(|m|m.id==id && m.active && m.settings.enabled)?;
+    if let Some(s)=arm.muscle_viper.get(&id){return Some(s.clone())}
+    sections_for(arm,m.guide_joint,m.settings,world)
+}
+pub(super) fn sections_for(arm:&Armature,joint:u64,p:Pushup,world:&[(Vec2,Vec2)])->Option<Vec<Section>> {
     let m=p.muscle.filter(|m|m.enabled && m.chain_enabled)?;
     let anchor=|a:super::Anchor|{
         let i=arm.bones.iter().position(|b|b.id==a.bone)?;
@@ -317,8 +325,8 @@ impl Spline {
 // Unilateral contact for open and closed curves. Retain the material side through an
 // axis crossing. Only correct residual penetration after skin smoothing.
 pub(crate) fn support_contour(arm:&Armature,rest:&[Vec2],posed:&mut [Vec2]) {
-    for (&joint,nodes) in &arm.viper {
-        let Some(p)=arm.pushups.get(&joint) else {continue};
+    for (joint,nodes,p) in arm.viper.iter().filter_map(|(&j,n)|Some((j,n,arm.pushups.get(&j)?))).chain(arm.muscles.iter().filter(|m|m.active && m.settings.enabled).filter_map(|m|Some((m.guide_joint,arm.muscle_viper.get(&m.id)?,&m.settings)))) {
+        if nodes.len()<2 {continue}
         let Some(m)=p.muscle.filter(|m|m.enabled && m.chain_enabled && m.contour_enabled) else {continue};
         let anchor=|a:super::Anchor|{
             let b=arm.bone(a.bone)?;

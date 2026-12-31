@@ -69,6 +69,8 @@ pub struct Armature {
     pub bones:Vec<Bone>,pub angle_links:Vec<Link>,
     #[serde(default,skip_serializing_if="std::collections::BTreeMap::is_empty")] pub joint_styles:std::collections::BTreeMap<u64,JointStyle>,
     #[serde(default,skip_serializing_if="std::collections::BTreeMap::is_empty")] pub pushups:std::collections::BTreeMap<u64,crate::pushup::Pushup>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")] pub muscles:Vec<crate::pushup::MuscleChain>,
+    #[serde(skip)] pub muscle_viper:std::collections::BTreeMap<u64,Vec<crate::pushup::viper::Section>>,
     #[serde(skip)] pub viper:std::collections::BTreeMap<u64,Vec<crate::pushup::viper::Section>>,
     #[serde(skip)] pub joint_effectors:Vec<crate::Effector>,
 }
@@ -89,6 +91,15 @@ impl JointAngle {
 }
 pub fn wrapped_angle(a:f32)->f32 {(a+PI).rem_euclid(TAU)-PI}
 impl Armature {
+    /// Normalize names and resolve collisions in the effector collection.
+    pub fn ensure_effector_names(effectors:&mut [crate::Effector]) {
+        let mut used=HashSet::new();
+        for e in effectors {
+            let base=e.display_name();let mut name=base.clone();let mut n=2;
+            while !used.insert(name.clone()){name=format!("{base}_{n}");n+=1;}
+            e.name=name;
+        }
+    }
     pub fn joint_name(&self,id:u64)->String {
         self.joint_styles.get(&id).filter(|s|!s.name.trim().is_empty()).map(|s|normalize_rig_identifier(&s.name)).unwrap_or_else(||format!("Joint_{id}"))
     }

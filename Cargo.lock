@@ -253,7 +253,7 @@ dependencies = [
 [[package]]
 name = "craft-nurbs"
 version = "0.23.0"
-source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#dcff8349f9ce0941d21f59422e013a2bf89438bf"
+source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#d636e6a816cd058eb5e41f0b83aea6e0b4225ce7"
 dependencies = [
  "craft-nurbs-color",
  "craft-nurbs-geom",
@@ -269,7 +269,7 @@ dependencies = [
 [[package]]
 name = "craft-nurbs-color"
 version = "0.23.0"
-source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#dcff8349f9ce0941d21f59422e013a2bf89438bf"
+source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#d636e6a816cd058eb5e41f0b83aea6e0b4225ce7"
 dependencies = [
  "craft-cms",
  "craft-color-ui",
@@ -284,7 +284,7 @@ dependencies = [
 [[package]]
 name = "craft-nurbs-geom"
 version = "0.23.0"
-source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#dcff8349f9ce0941d21f59422e013a2bf89438bf"
+source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#d636e6a816cd058eb5e41f0b83aea6e0b4225ce7"
 dependencies = [
  "craft-nurbs-math",
  "kurbo",
@@ -295,7 +295,7 @@ dependencies = [
 [[package]]
 name = "craft-nurbs-math"
 version = "0.23.0"
-source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#dcff8349f9ce0941d21f59422e013a2bf89438bf"
+source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#d636e6a816cd058eb5e41f0b83aea6e0b4225ce7"
 dependencies = [
  "kurbo",
  "serde",
@@ -305,7 +305,7 @@ dependencies = [
 [[package]]
 name = "craft-nurbs-pathops"
 version = "0.23.0"
-source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#dcff8349f9ce0941d21f59422e013a2bf89438bf"
+source = "git+https://github.com/iqch/craft-nurbs.git?branch=main#d636e6a816cd058eb5e41f0b83aea6e0b4225ce7"
 dependencies = [
  "craft-nurbs-geom",
  "kurbo",
