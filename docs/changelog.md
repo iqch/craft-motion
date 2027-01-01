@@ -27,3 +27,6 @@ R1–R4 and R6 entries summarize recorded development history; complete source s
 
 ## CM-R17
 Independent muscle chains and named effectors.
+
+## CM-R18
+Documentation-only update covering the CM-R17 native APIs, defaults, channel enumeration, migration and outstanding consumer integration. No Rust changes.

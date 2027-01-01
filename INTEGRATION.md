@@ -7,7 +7,7 @@ Craft Motion uses host-space 2D positions, `u64` element and bone IDs, and radia
 1. Sample the authored rig, pose, springs, effectors and muscle parameters at the requested frame. Resolve external attachments in host space. Populate `Armature::joint_effectors` as well as the Stable IK target list: secondary dynamics consult the former.
 2. Use `stable_ik::solve_sample` with previous accepted IK pose and previous targets for continuous playback. For Classic IK use `classic_ik::solve`, `solve_limited` or `solve_effector_target` and keep authored and constrained poses separate.
 3. Copy the IK result to a display pose. Call `JointDynamics::apply_axial` for length response (MC-R103 and AC-R434) or `JointDynamics::apply_with_springs` for legacy angular response once per timeline sample with gravity, FPS and the enabled per-bone spring map. Use `apply` if no springs are supplied. Never invoke both for the same sample. Do not feed the secondary pose back as the previous IK solution.
-4. Evaluate reactive muscles using per-instance `pushup::Motion` history and a display rig.
+4. Sample independent `Armature::muscles` channels, constrain settings, and evaluate reactive muscles using per-instance `pushup::Motion` history and a display rig. Use `viper::muscle_sections` for independent chain rendering.
 5. Compute posed segments using `stable_ik::segments`. Deform bound curves using `Curve::posed` or the prepared path described below.
 6. Render the evaluated geometry. Never write secondary motion back into authored keys implicitly.
 
@@ -33,3 +33,7 @@ See the individual module guides for limits and parameter semantics.
 ### CM-R16 — Host axial FK
 
 `scene_fk!(@with callback)` accepts a host function `(arm, bone, pose, head, rigid_transform) -> (carrier, skin_transform)`. The carrier propagates to descendants; the skin transform maps rest geometry and determines the displayed tail. Use a translated rigid carrier and a longitudinally scaled skin transform for axial springs. The no-argument macro retains rigid behavior. AniCraft R434 uses this extension; native MotionCraft FK and the axial integrator are unchanged.
+
+## CM-R17 consumer migration
+
+Update Effector and Armature struct literals for the new fields. Persist effector names in the host collection and normalize them with `ensure_effector_names`. Explicitly migrate old joint muscles using `migrate_joint_muscles`, remap host animation channels to `muscle/<id>`, and maintain independent IDs on duplication. Remap both anchors and guide_joint when duplicating or deleting topology. Keep runtime `muscle_viper` and Motion histories out of saved scenes. The planned MC Muscles track belongs below Bones and above Effectors; its visibility must not change Active. CM-R17 does not implement that UI or migrate host animation automatically. AniCraft macro integration remains legacy. Consumer adoption and CM-R17 build status are not confirmed.

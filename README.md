@@ -8,7 +8,7 @@ Shared Rust library for 2D skeletal animation, inverse kinematics, secondary mot
 - Classic CCD IK with Pin and Sticky constraints; Stable IK with frame-relative continuation, multiple effectors and optional preferred angles.
 - Stable IK secondary joint dynamics with gravity, inertia, stiffness and damping, integrated with independent per-bone angular springs.
 - Axial bone springs in MotionCraft and AniCraft Stable LayerRig. See [spring modes](docs/dynamics.md#axial-springs-cm-r14).
-- Reactive Push-up and Viper muscles, Hermite and rational quadratic NURBS muscle paths.
+- Reactive Push-up and independent named Viper muscle chains, Hermite and rational quadratic NURBS muscle paths; multiple chains per bone pair. Named effectors.
 - Geodesic and harmonic binding, capture zones, manual weights and region overrides.
 - NURBS skinning, Delta Mush and contour support.
 - Shared host-specialized scene kernels for AniCraft integration.
@@ -46,7 +46,7 @@ Populate the rig with parent-first bones before solving. Maintain independent pl
 - [Build and publish](docs/build.md)
 - [Revision history](docs/changelog.md)
 
-Current revision: CM-R16.
+Current revision: CM-R18 (documentation only; numerical implementation CM-R17).
 
 ## Maintaining documentation
 
