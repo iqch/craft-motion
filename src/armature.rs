@@ -55,11 +55,11 @@ impl Link {
 }
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(default)]
-pub struct JointStyle {#[serde(deserialize_with="deserialize_rig_name",serialize_with="serialize_rig_name")] pub name:String,pub color:Option<[u8;3]>,pub rest_rotation:f32,pub show_in_clip:bool,
+pub struct JointStyle {#[serde(deserialize_with="deserialize_rig_name",serialize_with="serialize_rig_name")] pub name:String,#[serde(default,skip_serializing_if="String::is_empty")] pub pushup_name:String,pub color:Option<[u8;3]>,pub rest_rotation:f32,pub show_in_clip:bool,
     pub dynamic:bool,#[serde(deserialize_with="positive_mass")] pub mass:f32,pub stiffness:f32,pub damp:f32}
 fn positive_mass<'de,D:serde::Deserializer<'de>>(d:D)->Result<f32,D::Error>{let v=f32::deserialize(d)?;Ok(if v.is_finite(){v.max(0.001)}else{1.})}
 impl Default for JointStyle {
-    fn default()->Self {Self{name:String::new(),color:None,rest_rotation:0.,show_in_clip:false,dynamic:false,mass:1.,stiffness:1.,damp:0.9}}
+    fn default()->Self {Self{name:String::new(),pushup_name:String::new(),color:None,rest_rotation:0.,show_in_clip:false,dynamic:false,mass:1.,stiffness:1.,damp:0.9}}
 }
 #[derive(Clone,Debug,Default,PartialEq,Serialize,Deserialize)]
 pub struct Armature {
